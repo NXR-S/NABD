@@ -94,7 +94,7 @@ The **registration site** is a separate repository (`nabd-registration`) hosted 
 When someone registers there, the application appears on this dashboard within a second or two.
 
 ```
- Account 2: <second>.github.io/nabd-registration/          Account 1: nxr-s.github.io/NABD/
+ Account 2: souradeepdatt.github.io/NABD-REGISTRATION/       Account 1: nxr-s.github.io/NABD/
  ┌──────────────────────────────┐   POST    ┌──────────┐   live   ┌──────────────────────────┐
  │ student fills the demo form  │ ───────▶ │ ntfy.sh  │ ───────▶ │ dashboard updates:       │
  │ (made-up details, no login)  │          │  relay   │          │ feed, counts, seats, maps│
@@ -108,7 +108,7 @@ and GitHub Pages can't store form submissions. ntfy.sh is a free public message 
 
 ```js
 dashboardUrl: 'https://nxr-s.github.io/NABD/',
-registerUrl:  'https://<second-account>.github.io/nabd-registration/',
+registerUrl:  'https://souradeepdatt.github.io/NABD-REGISTRATION/',
 topic:        'nabd-demo-303bb4860f17',   // must match exactly in both repos
 ```
 
@@ -164,3 +164,29 @@ Moodle PHP sketch, privacy rules, go-live checklist) are in **[docs/integration-
   Admitted (seat confirmed) → Ongoing → Completed → Certified, or Dropped / cancelled.
 * District boundaries come from *india-maps-data* (community-curated, not an official Survey of India map).
 * Charts use Chart.js, loaded from the jsDelivr CDN, so the page needs internet access.
+
+## Firebase setup for the live registration link (one time, about 3 minutes)
+
+The two sites share a free **Firebase Realtime Database**: the registration site writes to it and the dashboard listens to it.
+
+1. Open https://console.firebase.google.com and choose **Create a project** (e.g. `nabd-demo`). Analytics can be switched off.
+2. In the left menu: **Build → Realtime Database → Create Database**. Location: **Singapore (asia-southeast1)**. Choose **Start in test mode** and click **Enable**.
+3. Copy the database URL shown at the top, e.g. `https://nabd-demo-default-rtdb.asia-southeast1.firebasedatabase.app`.
+4. Open the **Rules** tab, replace everything with the rules below, and click **Publish**. This opens only the demo folder and keeps the rules from expiring after 30 days:
+   ```json
+   {
+     "rules": {
+       ".read": false,
+       ".write": false,
+       "nabd-demo-303bb4860f17": { ".read": true, ".write": true }
+     }
+   }
+   ```
+5. In **both** repos, edit `assets/demo-link.js` and paste the URL:
+   `firebaseUrl: 'https://nabd-demo-default-rtdb.asia-southeast1.firebasedatabase.app',`
+
+The registration page header then says **Linked to dashboard (firebase)** and the dashboard's Live activity says
+**Registration site linked (firebase)**. To wipe all demo registrations: dashboard → Live activity → *delete all (staff)*,
+or delete the `nabd-demo-303bb4860f17` node in the Firebase console.
+
+> Anyone who knows the database URL can read and write the demo folder, so it is for **made-up data only**.
