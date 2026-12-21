@@ -13,21 +13,27 @@
 <a href="#main" style="position:absolute;left:-999px">Skip to main content</a>
 <header class="topbar">
   <div class="logos">
-    <div class="logo"><div><b>NIELIT</b>logo here</div></div>
-    <div class="logo"><div><b>MeitY</b>logo here</div></div>
+    <img src="assets/img/meity.png" alt="Ministry of Electronics and Information Technology (MeitY), Government of India" class="lg-meity">
+    <span class="lg-sep" aria-hidden="true"></span>
+    <img src="assets/img/nielit-ahmedabad.png" alt="NIELIT Ahmedabad" class="lg-nielit">
   </div>
   <div class="brand">
-    <div class="bt"><span class="flag"><i></i><i></i><i></i></span><span><span class="o">NIELIT</span> <span class="n">AHMEDABAD</span> <span class="g">DASHBOARD</span></span></div>
+    <div class="bt">Training Dashboard</div>
     <div class="hi">Centre of Excellence in Semiconductor Manufacturing · राष्ट्रीय इलेक्ट्रॉनिकी एवं सूचना प्रौद्योगिकी संस्थान, अहमदाबाद</div>
   </div>
   <div class="tools">
     <button class="livebtn" id="liveBtn" title="Show new registrations and status changes as they happen"><i></i>Live</button>
-    <button class="tbtn" id="srcBtn" title="Switch between real registrations only and the 828-student sample data">✅ Real data only</button>
     <button class="presentbtn" id="presentBtn" title="Full-screen slideshow for meetings">▶ Present</button>
-    <a class="portal" id="tryStudent" href="#" target="nabd-register" title="Open the demo student registration site (set DEMO.registerUrl in assets/demo-link.js)">🧑‍🎓 Try as student ↗</a>
-    <a class="portal" href="https://nielitahmedabad.in/" target="_blank" rel="noopener">Portal ↗</a>
-    <button class="tbtn" id="contrastBtn" title="High contrast / dark mode">⬛</button>
-    <button class="tbtn" id="bigBtn" title="Larger text">A+</button>
+    <details class="moremenu" id="moreMenu">
+      <summary class="tbtn" title="More options">More ▾</summary>
+      <div class="menu">
+        <button class="mi" id="srcBtn" title="Switch between real registrations only and the 828-student sample data">✅ Real data only</button>
+        <a class="mi" id="tryStudent" href="#" target="nabd-register">🧑‍🎓 Try as student ↗</a>
+        <a class="mi" href="https://nielitahmedabad.in/" target="_blank" rel="noopener">🌐 Open the portal ↗</a>
+        <button class="mi" id="contrastBtn">◐ Dark / high contrast</button>
+        <button class="mi" id="bigBtn">A+ Larger text</button>
+      </div>
+    </details>
     <span id="authArea"></span>
     <button class="tbtn" id="exitPresent">✕ Exit presentation</button>
   </div>
