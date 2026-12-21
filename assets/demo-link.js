@@ -12,7 +12,7 @@
 const DEMO = {
   /* ---- the two sites (one per GitHub account) — EDIT THESE TWO LINES ---- */
   dashboardUrl: 'https://nxr-s.github.io/NABD/',                          // dashboard site (account 1)
-  registerUrl:  'https://YOUR-SECOND-ACCOUNT.github.io/nabd-registration/', // registration site (account 2)
+  registerUrl:  'https://souradeepdatt.github.io/NABD-REGISTRATION/', // registration site (account 2)
   /* ---- relay: carries registrations between the two sites ---- */
   topic: 'nabd-demo-303bb4860f17',     // MUST be identical in both repos; change both to start a fresh demo
   relay: 'https://ntfy.sh',            // free public relay, no account
