@@ -15,6 +15,9 @@ const CONFIG = {
   presentSlideMs: 20000,                      // Present mode: time per slide
   demoEvents:  new URLSearchParams(location.search).has('demo'),   // ?demo=1 → also invent activity in the browser
   portal: 'https://nielitahmedabad.in',
+  // Default: show ONLY real registrations (from the registration site). Sample data (828 made-up students) is opt-in:
+  // header button "Sample data", or ?sample=1 in the address.
+  sample: new URLSearchParams(location.search).has('sample') || (()=>{ try{ return localStorage.getItem('nabd-sample')==='1'; }catch(e){ return false; } })(),
 };
 /* Targets — replace with the sanctioned numbers for the year. */
 const TARGETS = { fyLabel:'FY 2026-27', fyStart:'2026-04-01', fyEnd:'2027-03-31', students:480, scstShare:25, womenShare:40, pwdShare:3 };
@@ -44,7 +47,7 @@ async function getJSON(url){ const r=await fetch(bust(url),{credentials:'same-or
 async function loadAll(){
   const [cj,bj,sj,geo]=await Promise.all([getJSON(CONFIG.coursesUrl),getJSON(CONFIG.batchesUrl),getJSON(CONFIG.dataUrl),GUJ_GEO?Promise.resolve(GUJ_GEO):getJSON(CONFIG.geoUrl)]);
   setCatalogue(cj.courses); setBatches(bj.batches); GUJ_GEO=geo; META={updatedAt:sj.updatedAt||bj.updatedAt,note:sj.note};
-  return sj.rows;
+  return CONFIG.sample?sj.rows:[];
 }
 function setCatalogue(list){ CATALOGUE=list; COURSE=Object.fromEntries(list.map(c=>[c.short,c])); COURSE_NAMES=list.map(c=>c.short); }
 function setBatches(list){ BATCHES=list.slice().sort((a,b)=>a.start<b.start?-1:1); BATCH=Object.fromEntries(BATCHES.map(b=>[b.label,b])); }
@@ -55,6 +58,7 @@ async function authenticate(username,password){
 }
 /* Live: re-read the data and return rows that are new or changed since lastTs */
 async function fetchChanges(sinceTs){
+  if(!CONFIG.sample) return [];   // real-only: new rows arrive through the registration link
   const [bj,sj]=await Promise.all([getJSON(CONFIG.batchesUrl),getJSON(CONFIG.dataUrl)]);
   setBatches(bj.batches); META.updatedAt=sj.updatedAt||META.updatedAt;
   const known=new Map(DATA.map(r=>[r.id,r.ts]));
@@ -448,7 +452,7 @@ function render(){
 
   renderInsights(rows); renderTargets(); renderCompare(); syncHash();
   renderChips(); if(user) renderTable();
-  $('countInfo').textContent=`${nf(n)} of ${nf(DATA.length)} applications · ${(META.note||'').includes('DUMMY')?'dummy data':'live data'} · updated ${META.updatedAt?new Date(META.updatedAt).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'–'}`;
+  $('countInfo').textContent=`${nf(n)} of ${nf(DATA.length)} applications · ${CONFIG.sample?'incl. sample data':'real registrations only'} · updated ${META.updatedAt?new Date(META.updatedAt).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'–'}`;
 }
 function renderChips(){
   const a=Object.keys(LABELS).filter(k=>state[k]);
@@ -634,7 +638,7 @@ function applyHash(){ try{ const p=new URLSearchParams(location.hash.slice(1)); 
 $('shareBtn').onclick=async()=>{ syncHash(); try{ await navigator.clipboard.writeText(location.href); toast('🔗 Link to this view copied'); }catch(e){ prompt('Copy this link:',location.href); } };
 $('printBtn').onclick=()=>{ if(!user){ openLogin(); toast('Login to print or save reports'); return; }
   const f=Object.keys(LABELS).filter(k=>state[k]).map(k=>`${LABELS[k]}: ${state[k]}`).join(' · ')||'No filters (all students)';
-  $('printMeta').textContent=`Generated ${new Date().toLocaleString('en-IN')} by ${user.name} · ${f} · ${(META.note||'').includes('DUMMY')?'Dummy data':'Live data'}`;
+  $('printMeta').textContent=`Generated ${new Date().toLocaleString('en-IN')} by ${user.name} · ${f} · ${CONFIG.sample?'Includes sample (dummy) data':'Real registrations only'}`;
   document.body.classList.add('printing'); Object.values(charts).forEach(ch=>ch&&ch.resize&&ch.resize());
   setTimeout(()=>{ window.print(); document.body.classList.remove('printing'); Object.values(charts).forEach(ch=>ch&&ch.resize&&ch.resize()); },500); };
 addEventListener('scroll',()=>$('toTop').classList.toggle('on',scrollY>700),{passive:true});
@@ -747,6 +751,8 @@ addEventListener('keydown',e=>{
       :`The data files could not be read: <code>${String(e.message).replace(/</g,'&lt;')}</code>`}</div></div>`; return; }
   initMap(); applyHash(); buildSelects(); buildMaps(); createCharts(); addExpandButtons(); await applyAuth(); render();
   startDemoLink();
+  const sb=$('srcBtn'); if(sb){ sb.textContent=CONFIG.sample?'🧪 Sample data: ON':'✅ Real data only'; sb.classList.toggle('on',CONFIG.sample);
+    sb.onclick=()=>{ try{ localStorage.setItem('nabd-sample',CONFIG.sample?'0':'1'); }catch(e){} const u=new URL(location.href); u.searchParams.delete('sample'); location.href=u.toString(); }; }
 })();
 
 /* =====================================================================
