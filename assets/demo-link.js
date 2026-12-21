@@ -16,7 +16,7 @@ const DEMO = {
   registerUrl:  'https://souradeepdatt.github.io/NABD-REGISTRATION/',   // registration site (account 2)
 
   backend: 'firebase',                                                  // 'firebase' or 'ntfy'
-  firebaseUrl: 'PASTE-YOUR-FIREBASE-DATABASE-URL-HERE',                  // e.g. https://nabd-demo-default-rtdb.asia-southeast1.firebasedatabase.app
+  firebaseUrl: 'https://nabd-demo-dd875-default-rtdb.asia-southeast1.firebasedatabase.app',                  // e.g. https://nabd-demo-default-rtdb.asia-southeast1.firebasedatabase.app
   relay: 'https://ntfy.sh',                                             // used only when backend is 'ntfy'
 
   topic: 'nabd-demo-303bb4860f17',     // the folder / channel name (same in both repos)
