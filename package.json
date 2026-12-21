@@ -1,0 +1,11 @@
+{
+  "name": "nielit-ahmedabad-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prototype training dashboard for NIELIT Ahmedabad (dummy data)",
+  "scripts": {
+    "start": "npx --yes serve -l 8080 .",
+    "generate": "node scripts/generate-data.js",
+    "simulate": "node scripts/simulate.js"
+  }
+}
