@@ -1,3 +1,12 @@
+/* =====================================================================
+   NIELIT AHMEDABAD · TRAINING DASHBOARD — styles
+   ---------------------------------------------------------------------
+   Colours live in the :root variables below (light) and [data-theme="dark"].
+   Sections, in order: variables · top bar · nav · ticker · hero · layout ·
+   section headers · cards · candidate statistics · podium · maps · gauges ·
+   table · modal · insights · targets · compare · toast · print ·
+   header brand / live / present mode · responsive tweaks
+   ===================================================================== */
 
 :root{
   color-scheme: light; font-size:14px;
@@ -265,7 +274,7 @@ footer::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;back
 .fbottom{border-top:1px solid rgba(255,255,255,.12);text-align:center;padding:14px;font-size:.78rem;color:#9aa5d6}
 @media(max-width:800px){.fcols{grid-template-columns:1fr}.topbar{flex-wrap:wrap}.brand{order:3;flex-basis:100%;font-size:1.1rem}}
 
-/* ===== v4 additions ===== */
+/* ---------- header brand, live activity, present mode (added later) ---------- */
 .brand{flex-direction:column;gap:0}
 .brand .bt{display:flex;align-items:center;gap:10px;font-size:1.5rem;font-weight:800;color:var(--navy);letter-spacing:-.01em;white-space:nowrap}
 :root[data-theme="dark"] .brand .bt{color:#e0e7ff}
@@ -358,3 +367,23 @@ body.present .pbar{display:flex;position:fixed;left:50%;bottom:18px;transform:tr
 
 @media(max-width:1180px){.brand .hi{display:none}.lg-meity,.lg-nielit{height:42px}}
 @media(max-width:900px){.topbar{flex-wrap:wrap;gap:12px;padding:10px 16px}.brand{order:3;flex-basis:100%}.brand .bt{font-size:1.15rem}}
+
+/* ---------- Courses menu in the nav bar ---------- */
+.nav .navsp{flex:1}
+.nav .navcourse{display:inline-flex;align-items:center;gap:7px;margin:7px 0;padding:7px 14px;border:1px solid rgba(255,255,255,.22);border-radius:999px;background:rgba(255,255,255,.08);color:#fff;font-size:.88rem}
+.nav .navcourse::before{display:none}
+.nav .navcourse:hover,.nav .navcourse[aria-expanded="true"]{background:rgba(255,255,255,.16)}
+.nav .navcourse.active{background:#fcd34d;border-color:#fcd34d;color:#13235c}
+.nav .navcourse .cv{font-size:.7rem;opacity:.8}
+.coursemenu{position:fixed;z-index:80;width:min(380px,calc(100vw - 16px));max-height:min(70vh,520px);overflow:auto;background:var(--surface);border:1px solid var(--card-line);border-radius:14px;box-shadow:0 18px 40px rgba(15,23,42,.22);padding:6px}
+.coursemenu .cmh{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-2);padding:8px 12px 6px}
+.coursemenu .cmi{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:10px;width:100%;font:inherit;font-size:.88rem;text-align:left;background:none;border:0;border-radius:9px;padding:9px 12px;color:var(--text);cursor:pointer}
+.coursemenu .cmi:first-of-type{grid-template-columns:1fr auto}
+.coursemenu .cmi b{font-weight:600;line-height:1.3}
+.coursemenu .cmi .cc{font-size:.7rem;font-weight:800;color:var(--saffron);letter-spacing:.04em}
+.coursemenu .cmi>span:last-child{font-size:.78rem;color:var(--text-2);font-variant-numeric:tabular-nums}
+.coursemenu .cmi:hover,.coursemenu .cmi:focus-visible{background:var(--surface-2)}
+.coursemenu .cmi.on{background:var(--chip)}.coursemenu .cmi.on b{color:var(--saffron-2)}
+body.present .nav .navcourse{display:none}
+#inclusion{grid-template-columns:1fr;gap:30px;padding:10px 6px}
+#inclusion .it{font-size:.9rem}#inclusion .it b{font-size:1.5rem}#inclusion .tr{height:12px;margin-top:8px}

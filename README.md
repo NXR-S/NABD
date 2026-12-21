@@ -1,178 +1,132 @@
-# NIELIT Ahmedabad · Training Dashboard (prototype)
+# NIELIT Ahmedabad · Training Dashboard
 
-A meeting-ready dashboard for **NIELIT Ahmedabad**: registrations, applications pending,
-seats confirmed, students in training, certificates, SC/ST, women, districts, fees and SC/ST concessions.
-Built to sit alongside the student portal at **[nielitahmedabad.in](https://nielitahmedabad.in)**.
+A view-only dashboard for NIELIT Ahmedabad (Centre of Excellence in Semiconductor Manufacturing).
+It shows enrolments, SC/ST and women participation, districts, fees and concessions, batches and
+targets for the 8 courses on [nielitahmedabad.in](https://nielitahmedabad.in), and is built to be
+pulled up in meetings.
 
-> **All student figures are DUMMY data** (about 850 applications). Courses, fees, hours and start dates
-> are copied from the portal. The data lives in `data/*.json`, not inside the page, so swapping in the
-> real database later only means changing a few URLs.
+**Live:** https://nxr-s.github.io/NABD/ · **Status:** prototype (no real student data)
+
+![Dashboard home](docs/screenshot.png)
 
 ---
 
-## What's in the folder
+## Quick start in VS Code
+
+1. **Open the folder** – *File → Open Folder…* and pick this folder (`NABD`).
+2. **Install the recommended extensions** – VS Code offers them in a pop-up (Live Server, Prettier, ESLint). Click *Install All*.
+3. **Run it** – right-click `index.html` → **Open with Live Server**. The dashboard opens at `http://localhost:5500`.
+
+No Live Server? Open the terminal (<kbd>Ctrl</kbd>+<kbd>`</kbd>) and run `npm start`, then visit `http://localhost:8080`.
+(Needs [Node.js](https://nodejs.org) LTS. Python works too: `python -m http.server 8080`.)
+
+> **Don't double-click `index.html`.** Browsers block a page opened from disk (`file://`) from reading
+> the `data/` folder, so the dashboard shows an error. Always use a local server.
+
+Demo staff login: **admin / demo123** (prototype only; replaced by real portal accounts later).
+
+---
+
+## Folder structure
 
 ```
-index.html                     the dashboard page
-assets/demo-link.js            receives registrations from the separate registration site (demo only)
-assets/dashboard.css           styles
-assets/dashboard.js            all dashboard logic   (CONFIG + TARGETS at the top)
-data/students.json             ~850 dummy applications (anonymised: no names / phones)
-data/student-contacts.json     dummy names & phones, shown only after staff login
-data/batches.json              batches: start, end, apply-by date, seats
-data/courses.json              the 8 courses from nielitahmedabad.in
-data/gujarat-districts.geojson district map of Gujarat (34 districts)
-scripts/generate-data.js       makes a fresh dummy dataset (500–1000 rows)
-scripts/simulate.js            adds new registrations / status changes, like a live portal
-.github/workflows/…            publishes to GitHub Pages; can run the simulator every hour
-docs/integration-guide.md      how to connect the real database later
+NABD/
+├── index.html                  ← the page: header, tabs, cards, chart canvases
+├── assets/
+│   ├── dashboard.css           ← all styles; colours are variables at the top
+│   ├── dashboard.js            ← all logic, in 14 numbered sections (contents at the top)
+│   ├── demo-link.js            ← live link to the registration site through Firebase
+│   └── img/                    ← MeitY and NIELIT Ahmedabad logos
+├── data/
+│   ├── courses.json            ← the 8 portal courses: name, fee, hours, mode, seats
+│   ├── batches.json            ← batch schedule: start, end, apply-by date, seats
+│   ├── students.json           ← 828 made-up students (shown only when "Sample data" is on)
+│   ├── student-contacts.json   ← made-up names/phones for the staff-only records table
+│   └── gujarat-districts.geojson ← district boundaries for the maps
+├── scripts/                    ← Node scripts that generate and "age" the sample data
+├── docs/
+│   ├── integration-guide.md    ← for the portal developer: the API the dashboard expects
+│   └── screenshot.png
+├── .vscode/                    ← recommended extensions, tasks, Chrome debug launch
+└── package.json                ← npm start / generate / simulate / check
 ```
 
----
-
-## 1. Run it on your computer
-
-The page loads its data with `fetch()`, so it must be opened through a web server. Double-clicking
-`index.html` shows a message explaining this instead of the dashboard.
-
-```bash
-npx serve .            # or:  python -m http.server 8080
-```
-
-Then open the address it prints (for example http://localhost:3000).
-
----
-
-## 2. Put it on GitHub Pages
-
-1. Create a new repository on GitHub, e.g. `nielit-ahmedabad-dashboard`.
-2. Upload everything in this folder, including the hidden `.github` and `.nojekyll`:
-   ```bash
-   git init
-   git add .
-   git commit -m "Dashboard prototype"
-   git branch -M main
-   git remote add origin https://github.com/<your-username>/nielit-ahmedabad-dashboard.git
-   git push -u origin main
-   ```
-3. On GitHub go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
-4. Go to the **Actions** tab. The workflow *Simulate data & deploy dashboard* runs and, after about a minute,
-   shows the site address: `https://<your-username>.github.io/nielit-ahmedabad-dashboard/`
-
-That link is what you open in meetings.
-
-> **Repository visibility:** GitHub Pages on a free account needs a **public** repository, which means
-> anyone can read the files in `data/`. That's fine for dummy data. **Never put real student data in this
-> repository.** Real data must come from a protected API (see section 6).
-
----
-
-## 3. Make it look "real time"
-
-There are three ways, from simplest to most automatic:
-
-| Way | How | What you see |
-|---|---|---|
-| **Live button** | Click **● Live** on the dashboard | Every 20 s the page re-reads `data/students.json`. New or changed rows appear in **Live activity**, numbers count up and a notification pops up. |
-| **Run the simulator** | Locally: `node scripts/simulate.js --events 6`<br>On GitHub: **Actions → Simulate data & deploy dashboard → Run workflow** | Adds new registrations, applications and seat confirmations, moves students along as batch dates pass, and opens the next batches. With Live on, the dashboard picks them up (on GitHub, about 1–2 minutes after the run, once the site redeploys). |
-| **Automatic, hourly** | Already set up in the workflow (`cron: "17 * * * *"`) | The data keeps moving on its own: new applicants daily, batches start and finish, certificates get issued. GitHub can delay scheduled runs by several minutes; delete the `schedule:` block to stop it. |
-
-For a meeting, the most dependable option is to click **Run workflow** a couple of minutes before
-you present and keep **Live** switched on.
-
-Two more options:
-
-* **Demo events:** open the page as `…/?demo=1`. When nothing new has arrived, the browser invents an
-  occasional registration so the feed never looks idle. This happens only in that browser tab; the files don't change.
-* **Present:** click **▶ Present** for a full-screen slideshow. Arrow keys move between slides and Esc exits.
-
----
-
-## 3a. Live registration demo (two GitHub accounts)
-
-The **registration site** is a separate repository (`nabd-registration`) hosted from a second GitHub account.
-When someone registers there, the application appears on this dashboard within a second or two.
+## How it works
 
 ```
- Account 2: souradeepdatt.github.io/NABD-REGISTRATION/       Account 1: nxr-s.github.io/NABD/
- ┌──────────────────────────────┐   POST    ┌──────────┐   live   ┌──────────────────────────┐
- │ student fills the demo form  │ ───────▶ │ ntfy.sh  │ ───────▶ │ dashboard updates:       │
- │ (made-up details, no login)  │          │  relay   │          │ feed, counts, seats, maps│
- └──────────────────────────────┘          └──────────┘          └──────────────────────────┘
+ registration site ──► Firebase database ──► dashboard (live, within seconds)
+ data/courses.json + data/batches.json ───► dashboard (course list, seats, dates)
+ data/students.json (sample) ─────────────► dashboard (only when Sample data is on)
 ```
 
-Why a relay? The two sites have different web addresses, so browsers won't let them talk to each other directly,
-and GitHub Pages can't store form submissions. ntfy.sh is a free public message relay (no account needed).
+- The page is plain HTML, CSS and JavaScript: no framework and no build step. Charts use
+  [Chart.js 4](https://www.chartjs.org) from the jsDelivr CDN, so an internet connection is needed.
+- By default the dashboard counts **real registrations only** (from Firebase).
+  *More ▾ → Sample data* adds the 828 made-up students for presentations. `?sample=1` in the address does the same.
+- **Course view:** the 🎓 **All courses ▾** button at the right of the menu bar lists every course from `data/courses.json`. Pick one and the whole dashboard shows only that course; pick *All courses* to go back. Courses are not listed one by one on the Home page, so new courses need no page changes.
+- Every chart, count and map follows the filters. The current view can be shared as a link (*Share view*).
 
-**Setup:** in `assets/demo-link.js`, set **the same values in both repos**:
+## Where to change things
 
-```js
-dashboardUrl: 'https://nxr-s.github.io/NABD/',
-registerUrl:  'https://souradeepdatt.github.io/NABD-REGISTRATION/',
-topic:        'nabd-demo-303bb4860f17',   // must match exactly in both repos
-```
+| To change… | Edit | Look for |
+| --- | --- | --- |
+| Yearly targets (students, SC/ST, women, PwD) | `assets/dashboard.js` | `const TARGETS` (section 1) |
+| Data addresses, live refresh time | `assets/dashboard.js` | `const CONFIG` (section 1) |
+| Courses, fees, seats — **add a new course here** | `data/courses.json` | one entry per course; it appears in the 🎓 Courses menu and the filters automatically |
+| Batch dates | `data/batches.json` | one entry per batch |
+| Logos | `assets/img/` | keep the same file names |
+| Colours | `assets/dashboard.css` | `:root` (light) and `[data-theme="dark"]` |
+| Header buttons, tabs, sections | `index.html` | `<header class="topbar">`, `<nav id="tabs">` |
+| Firebase database | `assets/demo-link.js` | `const DEMO` → `firebaseUrl` |
+| Demo login | `assets/dashboard.js` | `authenticate()` (section 2) |
 
-**Demo:** open the dashboard, click **🧑‍🎓 Try as student ↗** (or open the registration site on a phone), submit an
-application, then use **Simulate: documents & fee verified → seat confirmed** to show a status change.
+After editing a JS file, run `npm run check` in the terminal to catch typing mistakes.
 
-The dashboard's *Live activity* header shows **Registration site linked** when the relay is reachable.
+## Publish your changes to GitHub Pages
 
-Notes:
-* Demo registrations are **not** saved in `data/students.json`. They live in the relay for 12 hours, and every dashboard
-  viewer loads them from there. *Clear in this browser* under Live activity hides them locally. Change `topic` in both repos to start fresh.
-* Anyone who knows the topic can read the messages, so **use made-up details only**.
-* Some office or college networks block ntfy.sh. Test once on the network you'll present from.
-* In production this is replaced: the real portal saves to the database and the dashboard reads it through the API (section 6).
+One-time setup – clone the repo into VS Code:
 
-## 4. Change the size of the dummy dataset
+1. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> → **Git: Clone** → paste `https://github.com/NXR-S/NABD` → choose a folder → *Open*.
+2. Sign in to GitHub when VS Code asks.
+3. Copy these files into the cloned folder (replace when asked).
 
-```bash
-node scripts/generate-data.js                  # ≈ 850 applications (default)
-node scripts/generate-data.js --count 500      # ≈ 500
-node scripts/generate-data.js --count 1000     # ≈ 1000
-node scripts/generate-data.js --seed 7         # a different random set
-```
+Every time you change something:
 
-This rewrites `students.json`, `student-contacts.json` and `batches.json`. Commit and push to update the site.
-It needs Node.js 18 or later and no other packages.
+1. Open the **Source Control** panel (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>).
+2. Type a short message, e.g. `Update FY targets`, and click **Commit**.
+3. Click **Sync Changes** (push).
 
----
+GitHub Pages republishes in about a minute. Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> on the site to see the new version.
+(Settings → Pages must be **Deploy from a branch · main · / (root)**.)
 
-## 5. Things to edit
+## npm scripts
 
-| What | Where |
-|---|---|
-| Annual training target, SC/ST %, women % and PwD % targets | `TARGETS` at the top of `assets/dashboard.js` |
-| How often Live checks, time per slide in Present mode | `CONFIG.livePollMs`, `CONFIG.presentSlideMs` |
-| Course seats, mode, batch frequency (some are guesses) | `data/courses.json` (`seats`, `mode`, `every`) |
-| Logos | the two "logo here" boxes in `index.html` |
-| Demo staff login | `admin` / `demo123`, in `authenticate()` in `assets/dashboard.js`. **Prototype only.** |
+| Command | What it does |
+| --- | --- |
+| `npm start` | Serves the folder at http://localhost:8080 |
+| `npm run check` | Checks the JavaScript files for syntax errors |
+| `npm run generate` | Rebuilds `data/students.json` (sample data). Options: `-- --count 1000 --seed 7` |
+| `npm run simulate` | Adds 5 new sample registrations / status changes, so sample charts move |
 
----
+The same commands are under *Terminal → Run Task…* in VS Code.
 
-## 6. Connecting the real database later
+## Live registration link (Firebase)
 
-Point the URLs in `CONFIG` (top of `assets/dashboard.js`) at an API that returns the **same JSON shape**
-as the files in `data/`. Nothing else in the dashboard changes. Full details (field list, status mapping,
-Moodle PHP sketch, privacy rules, go-live checklist) are in **[docs/integration-guide.md](docs/integration-guide.md)**.
+The registration site (https://souradeepdatt.github.io/NABD-REGISTRATION/) and this dashboard share a free
+Firebase Realtime Database. The registration site writes each application to it; the dashboard reads
+everything when it opens and then listens for changes.
 
----
+- Database: `nabd-demo-dd875` (Singapore). Address and folder name are in `assets/demo-link.js`.
+- `demo-link.js` must be **identical** in both repos.
+- To clear all test entries: log in → Home → *Live activity* → **delete all (staff)**.
 
-## Data notes
+<details>
+<summary>Setting up a new Firebase database (one time, ~3 minutes)</summary>
 
-* Each row is one **application** (a student applying for one batch). Stages: Registered → Pending →
-  Admitted (seat confirmed) → Ongoing → Completed → Certified, or Dropped / cancelled.
-* District boundaries come from *india-maps-data* (community-curated, not an official Survey of India map).
-* Charts use Chart.js, loaded from the jsDelivr CDN, so the page needs internet access.
-
-## Firebase setup for the live registration link (one time, about 3 minutes)
-
-The two sites share a free **Firebase Realtime Database**: the registration site writes to it and the dashboard listens to it.
-
-1. Open https://console.firebase.google.com and choose **Create a project** (e.g. `nabd-demo`). Analytics can be switched off.
-2. In the left menu: **Build → Realtime Database → Create Database**. Location: **Singapore (asia-southeast1)**. Choose **Start in test mode** and click **Enable**.
-3. Copy the database URL shown at the top, e.g. `https://nabd-demo-default-rtdb.asia-southeast1.firebasedatabase.app`.
-4. Open the **Rules** tab, replace everything with the rules below, and click **Publish**. This opens only the demo folder and keeps the rules from expiring after 30 days:
+1. https://console.firebase.google.com → **Create a project**. Analytics can be off.
+2. **Build → Realtime Database → Create Database** → location **Singapore (asia-southeast1)** → **Start in test mode**.
+3. Copy the database URL, e.g. `https://nabd-demo-default-rtdb.asia-southeast1.firebasedatabase.app`.
+4. **Rules** tab → replace with the rules below → **Publish**:
    ```json
    {
      "rules": {
@@ -182,11 +136,20 @@ The two sites share a free **Firebase Realtime Database**: the registration site
      }
    }
    ```
-5. In **both** repos, edit `assets/demo-link.js` and paste the URL:
-   `firebaseUrl: 'https://nabd-demo-default-rtdb.asia-southeast1.firebasedatabase.app',`
+5. Paste the URL into `firebaseUrl` in `assets/demo-link.js` in **both** repos.
 
-The registration page header then says **Linked to dashboard (firebase)** and the dashboard's Live activity says
-**Registration site linked (firebase)**. To wipe all demo registrations: dashboard → Live activity → *delete all (staff)*,
-or delete the `nabd-demo-303bb4860f17` node in the Firebase console.
+</details>
 
-> Anyone who knows the database URL can read and write the demo folder, so it is for **made-up data only**.
+## Going live (next phase)
+
+In production the dashboard reads from the nielitahmedabad.in portal (Moodle, `local/nielitregistration`)
+through a small read-only PHP API, uses portal staff accounts for login, and is hosted on a NIELIT or NIC
+server. Only `CONFIG` in `dashboard.js` changes on the dashboard side. The fields and endpoints are in
+[docs/integration-guide.md](docs/integration-guide.md).
+
+## Data and privacy
+
+- Everything in this repo and in the Firebase demo folder is **made up**. Never put real student data in a public repo or in the demo database.
+- The Firebase demo folder can be read and written by anyone who knows its address.
+- The demo login only hides the records tab. It is not real security.
+- District boundaries: *india-maps-data* (community-curated, not an official Survey of India map).

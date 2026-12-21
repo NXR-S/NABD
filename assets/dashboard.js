@@ -1,5 +1,22 @@
 /* =====================================================================
-   NIELIT AHMEDABAD · TRAINING DASHBOARD
+   NIELIT AHMEDABAD · TRAINING DASHBOARD — all page logic
+   ---------------------------------------------------------------------
+   Contents (search for the number, e.g. "7. RENDER"):
+     1. CONFIG ............ data addresses, live refresh, sample-data switch
+        TARGETS ........... yearly targets shown on the Home tab
+     2. DATA LAYER ........ loading JSON / the real API later
+     3. STATE & FILTERS
+     4. CHART HELPERS
+     5. MAPS (plain SVG)
+     6. BUILD CHARTS
+     7. RENDER ............ redraws everything when a filter changes
+     8. UPCOMING BATCHES & LIVE ACTIVITY
+     9. INSIGHTS, TARGETS, COMPARE
+    10. EXPAND, SHARE, PRINT
+    11. PRESENT (MEETING) MODE
+    12. AUTH, RECORDS & DOWNLOADS
+    13. UI WIRING & START
+    14. LIVE REGISTRATION LINK (Firebase → this dashboard)
    ---------------------------------------------------------------------
    1. CONFIG — the only block to edit when connecting to the live portal.
    ===================================================================== */
@@ -450,7 +467,7 @@ function render(){
   const bq=[...new Set(DATA.map(r=>pk(r.batchStart,'quarter')))].sort(),FT=charts.chFeeTrend; FT.data.labels=bq;
   FT.data.datasets[0].data=bq.map(q=>rows.filter(r=>pk(r.batchStart,'quarter')===q).reduce((a,r)=>a+r.feePaid,0)/1e5); FT.data.datasets[1].data=bq.map(q=>rows.filter(r=>pk(r.batchStart,'quarter')===q).reduce((a,r)=>a+r.waived,0)/1e5); FT.update();
 
-  renderInsights(rows); renderTargets(); renderCompare(); syncHash();
+  renderInsights(rows); renderTargets(); renderCompare(); buildCourseMenu(); syncHash();
   renderChips(); if(user) renderTable();
   $('countInfo').textContent=`${nf(n)} of ${nf(DATA.length)} applications · ${CONFIG.sample?'incl. sample data':'real registrations only'} · updated ${META.updatedAt?new Date(META.updatedAt).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'–'}`;
 }
@@ -466,6 +483,7 @@ function renderChips(){
 function batchStats(b,rows){ const r=rows.filter(x=>x.batch===b.label); return {adm:r.filter(x=>x.status==='Admitted').length,pend:r.filter(x=>x.status==='Pending').length,reg:r.filter(x=>x.status==='Registered').length,canc:r.filter(x=>x.status==='Dropped').length,
   scst:r.filter(x=>x.applied&&(x.category==='SC'||x.category==='ST')).length,fem:r.filter(x=>x.applied&&x.gender==='Female').length,app:r.filter(x=>x.applied).length}; }
 function renderBatches(rows){
+  if(!$('batches')) return;   // the course-by-course batch cards were removed from Home
   const up=BATCHES.filter(b=>D(b.start)>TODAY&&(!state.course||b.course===state.course)&&(!state.batch||b.label===state.batch));
   const ca=stageColor('Admitted'),cp=stageColor('Pending');
   $('seatLegend').innerHTML=`<span><i style="background:${ca}"></i>Seat confirmed</span><span><i style="background:${cp}"></i>Application pending</span><span><i style="background:var(--track)"></i>Seats still open</span>`;
@@ -563,9 +581,7 @@ function renderTargets(){
   const mE=Math.max(.5,elapsed*12),mL=Math.max(.5,daysLeft/30.4);
   $('tgtFacts').innerHTML=`<div>Expected by today<b>${nf(total*elapsed)}</b></div><div>Days left in FY<b>${daysLeft}</b></div><div>Current pace<b>${nf(got/mE)}/month</b></div><div>Needed pace<b>${nf(Math.max(0,total-got)/mL)}/month</b></div>`;
   $('tgtSub').textContent=`${(elapsed*100).toFixed(0)}% of the year gone · counts students admitted to batches starting this FY`;
-  $('bullets').innerHTML=courses.map(co=>{ const t=tgtOf(co),a=fy.filter(r=>r.course===co).length,good=a>=t*elapsed,mx=Math.max(t,a)*1.08||1;
-    return `<div class="bl" data-co="${co}" title="${co}: ${a} of ${t} (expected ${Math.round(t*elapsed)} by today)"><span class="nm">${co}</span><span class="tr"><span class="fl" style="display:block;width:${a/mx*100}%;background:${good?ok:bad}"></span><span class="mk" style="left:${t*elapsed/mx*100}%"></span><span class="mk" style="left:${t/mx*100}%;opacity:.25"></span></span><span class="vv"><b>${nf(a)}</b> / ${nf(t)}</span></div>`; }).join('');
-  $('bullets').querySelectorAll('.bl').forEach(el=>el.onclick=()=>setFilter('course',el.dataset.co));
+  // (the per-course progress list was removed — choose a course from the 🎓 menu to see its target)
   const fyc=fy.filter(r=>courses.includes(r.course)),N=fyc.length;
   const inc=[['SC + ST share',pctS(fyc.filter(r=>r.category==='SC'||r.category==='ST').length,N),T.scstShare],['Women share',pctS(fyc.filter(r=>r.gender==='Female').length,N),T.womenShare],['PwD share',pctS(fyc.filter(r=>r.pwd==='Yes').length,N),T.pwdShare]];
   $('inclusion').innerHTML=inc.map(([l,v,t])=>{ const mx=Math.max(v,t)*1.25||1; return `<div class="it">${l}<br><b>${v.toFixed(1)}%</b> <span>· target ${t}%</span><div class="tr"><div class="fl" style="width:${v/mx*100}%;background:${v>=t?ok:bad}"></div><div class="mk" style="left:${t/mx*100}%"></div></div></div>`; }).join('');
@@ -730,9 +746,26 @@ const segWire=(id,attr,fn)=>$(id).querySelectorAll('button').forEach(b=>b.onclic
 segWire('granSeg','g',v=>gran=v); segWire('podSeg','m',v=>podMode=v); segWire('cwBy','b',v=>cwBy=v);
 $('qBack').onclick=()=>{ qDrill=null; render(); };
 $('showFlows').onchange=()=>render();
-function showTab(t){ if(!$('p_'+t)) return; curTab=t; $('tabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.p===t));
+function showTab(t){ if(!$('p_'+t)) return; curTab=t; $('tabs').querySelectorAll('button[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p===t));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p_'+t)); Object.values(charts).forEach(ch=>ch&&ch.resize&&ch.resize()); syncHash(); }
-$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>showTab(b.dataset.p));
+$('tabs').querySelectorAll('button[data-p]').forEach(b=>b.onclick=()=>showTab(b.dataset.p));
+/* Courses menu in the nav bar — built from data/courses.json, so new courses appear by themselves */
+function buildCourseMenu(){
+  const m=$('courseMenu'), cur=state.course, cnt=co=>DATA.filter(r=>r.course===co).length;
+  $('courseNavLbl').textContent=cur?(COURSE[cur]?.code||cur):'All courses';
+  $('courseNavBtn').classList.toggle('active',!!cur);
+  m.innerHTML=`<div class="cmh">Show the dashboard for</div><button class="cmi ${cur?'':'on'}" role="menuitemradio" aria-checked="${!cur}" data-co=""><b>All courses</b><span>${nf(DATA.length)}</span></button>`
+    +CATALOGUE.map(c=>`<button class="cmi ${cur===c.short?'on':''}" role="menuitemradio" aria-checked="${cur===c.short}" data-co="${c.short}"><span class="cc">${c.code||''}</span><b>${c.name}</b><span>${nf(cnt(c.short))}</span></button>`).join('');
+  m.querySelectorAll('.cmi').forEach(b=>b.onclick=()=>{ const v=b.dataset.co; closeCourseMenu(); if(v!==state.course) setFilter('course',v||state.course); });
+}
+function openCourseMenu(){ buildCourseMenu(); const r=$('courseNavBtn').getBoundingClientRect(), m=$('courseMenu'); m.hidden=false;
+  m.style.top=(r.bottom+6)+'px'; m.style.left=Math.max(8,Math.min(r.right-m.offsetWidth,innerWidth-m.offsetWidth-8))+'px'; $('courseNavBtn').setAttribute('aria-expanded','true'); }
+function closeCourseMenu(){ $('courseMenu').hidden=true; $('courseNavBtn').setAttribute('aria-expanded','false'); }
+$('courseNavBtn').onclick=e=>{ e.stopPropagation(); $('courseMenu').hidden?openCourseMenu():closeCourseMenu(); };
+document.addEventListener('click',e=>{ if(!$('courseMenu').hidden&&!$('courseMenu').contains(e.target)) closeCourseMenu(); });
+addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('courseMenu').hidden) closeCourseMenu(); });
+addEventListener('resize',()=>{ if(!$('courseMenu').hidden) closeCourseMenu(); });
+$('tabs').addEventListener('scroll',()=>{ if(!$('courseMenu').hidden) closeCourseMenu(); });
 const rebuild=()=>{ createCharts(); render(); };
 document.addEventListener('click',e=>{ const m=$('moreMenu'); if(m&&m.open&&(!m.contains(e.target)||e.target.closest('.mi'))) setTimeout(()=>m.open=false,0); });
 $('contrastBtn').onclick=()=>{ const d=document.documentElement.dataset.theme!=='dark'; document.documentElement.dataset.theme=d?'dark':'light'; $('contrastBtn').classList.toggle('on',d); rebuild(); };
@@ -757,7 +790,7 @@ addEventListener('keydown',e=>{
 })();
 
 /* =====================================================================
-   14. LIVE REGISTRATION DEMO (register.html → this dashboard)
+   14. LIVE REGISTRATION LINK (registration site → Firebase → this dashboard)
    ===================================================================== */
 function startDemoLink(){
   if(typeof DEMO==='undefined') return;

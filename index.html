@@ -47,7 +47,10 @@
   <button data-p="fee"><span>Fees &amp; Concessions</span></button>
   <button data-p="compare"><span>Compare</span></button>
   <button data-p="records"><span>Records &amp; Downloads <span id="lockIco">🔒</span></span></button>
+  <span class="navsp"></span>
+  <button class="navcourse" id="courseNavBtn" aria-haspopup="menu" aria-expanded="false" title="Show the whole dashboard for one course"><span class="ic">🎓</span><span id="courseNavLbl">All courses</span><span class="cv">▾</span></button>
 </nav>
+<div class="coursemenu" id="courseMenu" role="menu" hidden></div>
 
 <div class="ticker" aria-label="Key metrics"><div class="track" id="ticker"></div></div>
 
@@ -92,12 +95,10 @@
       <div class="stats" id="stats"></div>
     </section>
 
-    <section class="slide" data-title="Upcoming batches">
-      <div class="sec"><span class="chakra">☸</span><span class="badge">📅 Admissions</span><h2>Upcoming Batches · Applications Open</h2><span class="sub">Seats confirmed vs applications pending · links open the course on the portal</span></div><div class="divider"></div>
-      <div class="legend-inline" id="seatLegend"></div>
+    <section class="slide" data-title="Live activity">
+      <div class="sec"><span class="chakra">☸</span><span class="badge">📡 Live</span><h2>Live Activity</h2><span class="sub">New applications and status changes from the registration site, as they happen</span></div><div class="divider"></div>
       <div class="grid">
-        <div class="c8" style="grid-column:span 8"><div class="batches" id="batches"></div></div>
-        <div class="card c4"><div class="ch"><h3>Live activity</h3><span class="right"><span class="livestate" id="demoLink"><i></i><span>Student demo: connecting…</span></span><span class="livestate" id="liveState"><i></i><span>Paused</span></span></span></div><ul class="feed" id="feed"></ul><div class="hint" id="demoInfo" style="padding:0 18px 12px;font-size:.75rem;color:var(--text-2)"></div></div>
+        <div class="card c12"><div class="ch"><h3>Latest activity</h3><span class="right"><span class="livestate" id="demoLink"><i></i><span>Registration link: connecting…</span></span><span class="livestate" id="liveState"><i></i><span>Paused</span></span></span></div><ul class="feed" id="feed"></ul><div class="hint" id="demoInfo" style="padding:0 18px 12px;font-size:.75rem;color:var(--text-2)"></div></div>
       </div>
     </section>
 
@@ -115,8 +116,8 @@
         <div class="card c4"><div class="ch"><h3>Annual training target</h3></div><div class="cb">
           <div class="chart" style="height:210px"><canvas id="chTarget"></canvas><div class="tgt-c" id="tgtCenter"></div></div>
           <div class="tgt-facts" id="tgtFacts"></div></div></div>
-        <div class="card c8"><div class="ch"><div><h3>Course-wise target progress</h3><div class="hint">Students admitted to batches starting this FY · tick = where we should be today · green = on track</div></div></div>
-          <div class="cb"><div class="bullets" id="bullets"></div><div class="inc" id="inclusion"></div></div></div>
+        <div class="card c8"><div class="ch"><div><h3>Inclusion targets</h3><div class="hint">Share of students admitted to batches starting this FY · tick = target · pick a course from 🎓 in the menu bar to see one course</div></div></div>
+          <div class="cb"><div class="inc" id="inclusion" style="margin-top:0;padding-top:0;border-top:0"></div></div></div>
       </div>
     </section>
 
