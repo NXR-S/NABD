@@ -759,8 +759,16 @@ function startDemoLink(){
   const take=items=>items.filter(x=>x&&x.row&&ensureBatch(x.row)).map(x=>{ DEMO_CONTACTS[x.row.id]=x.contact||{}; return x.row; });
   const tl=$('tryStudent'); if(tl&&DEMO.registerUrl&&!DEMO.registerUrl.includes('YOUR-SECOND-ACCOUNT')) tl.href=DEMO.registerUrl;
   demoReplay().then(items=>{ const rows=take(items); if(rows.length){ applyChanges(rows,true); updateDemoInfo(); } });
-  demoSubscribe(m=>{ const rows=take([m]); if(rows.length){ applyChanges(rows); updateDemoInfo(); } },
-    st=>{ const el=$('demoLink'); el.classList.toggle('on',st==='relay'); el.querySelector('span').textContent=st==='relay'?'Registration site linked':'Relay unreachable — same browser only'; });
+  let quietBuf=[],quietT=null;
+  demoSubscribe((m,quiet)=>{ const rows=take([m]); if(!rows.length) return;
+      if(quiet){ quietBuf.push(...rows); clearTimeout(quietT); quietT=setTimeout(()=>{ applyChanges(quietBuf,true); quietBuf=[]; updateDemoInfo(); },150); }
+      else { applyChanges(rows); updateDemoInfo(); } },
+    st=>{ const el=$('demoLink'),mode=demoMode(); el.classList.toggle('on',st==='relay');
+      el.querySelector('span').textContent=st==='relay'?`Registration site linked (${mode})`:st==='denied'?'Firebase rules block reading':mode==='local'?'Registration link not set up':'Registration link: reconnecting…'; });
 }
-function updateDemoInfo(){ const n=DATA.filter(r=>r.demo).length; $('demoInfo').innerHTML=n?`${n} demo registration${n>1?'s':''} · <a href="#" id="demoClear">clear in this browser</a>`:''; 
-  const a=$('demoClear'); if(a) a.onclick=e=>{ e.preventDefault(); demoClearLocal(); DATA=DATA.filter(r=>!r.demo); buildSelects(); render(); updateDemoInfo(); toast('Demo registrations cleared in this browser'); }; }
+function updateDemoInfo(){ const n=DATA.filter(r=>r.demo).length;
+  $('demoInfo').innerHTML=n?`${n} demo registration${n>1?'s':''} · <a href="#" id="demoClear">hide here</a>${demoMode()==='firebase'?' · <a href="#" id="demoClearAll">delete all (staff)</a>':''}`:'';
+  const drop=()=>{ DATA=DATA.filter(r=>!r.demo); buildSelects(); render(); updateDemoInfo(); };
+  const a=$('demoClear'); if(a) a.onclick=e=>{ e.preventDefault(); demoClearLocal(); drop(); toast('Demo registrations hidden in this browser'); };
+  const b=$('demoClearAll'); if(b) b.onclick=async e=>{ e.preventDefault(); if(!user){ openLogin(); return; } if(!confirm('Delete ALL demo registrations for everyone?')) return;
+    const ok=await demoClearAll(); demoClearLocal(); drop(); toast(ok?'All demo registrations deleted':'Could not delete — check Firebase rules'); }; }

@@ -1,24 +1,30 @@
 /* =====================================================================
-   DEMO LINK — connects register.html (student demo) to the dashboard.
+   DEMO LINK — carries registrations from the registration site to the dashboard.
    ---------------------------------------------------------------------
-   The registration site and the dashboard live on DIFFERENT GitHub accounts
-   (different web addresses), so they talk through the ntfy.sh public relay
-   (free, no account). Anyone who knows the topic name can read these
-   messages — DEMO DATA ONLY. (Same-browser messages are also sent, for when
-   both pages happen to share an address.)
-   In production this whole file goes away: the portal saves to the database
-   and the dashboard reads it through the API (see docs/integration-guide.md).
+   The two sites live on different GitHub accounts (different web addresses),
+   so they need a shared place in the middle. Two options:
+     • 'firebase' (recommended): a free Firebase Realtime Database. Reliable, works on any network,
+                                 keeps demo registrations until you delete them.
+     • 'ntfy'                  : the ntfy.sh public relay. No signup, but some networks block it.
+   THIS FILE MUST BE IDENTICAL IN BOTH REPOS.
+   DEMO DATA ONLY: anyone with the database URL / topic name can read it.
+   In production this file goes away: the real portal saves to the database and
+   the dashboard reads it through the API (see docs/integration-guide.md).
    ===================================================================== */
 const DEMO = {
-  /* ---- the two sites (one per GitHub account) — EDIT THESE TWO LINES ---- */
-  dashboardUrl: 'https://nxr-s.github.io/NABD/',                          // dashboard site (account 1)
-  registerUrl:  'https://souradeepdatt.github.io/NABD-REGISTRATION/', // registration site (account 2)
-  /* ---- relay: carries registrations between the two sites ---- */
-  topic: 'nabd-demo-303bb4860f17',     // MUST be identical in both repos; change both to start a fresh demo
-  relay: 'https://ntfy.sh',            // free public relay, no account
-  replayHours: 12,                     // dashboard re-loads demo registrations from the last N hours
+  dashboardUrl: 'https://nxr-s.github.io/NABD/',                        // dashboard site (account 1)
+  registerUrl:  'https://souradeepdatt.github.io/NABD-REGISTRATION/',   // registration site (account 2)
+
+  backend: 'firebase',                                                  // 'firebase' or 'ntfy'
+  firebaseUrl: 'PASTE-YOUR-FIREBASE-DATABASE-URL-HERE',                  // e.g. https://nabd-demo-default-rtdb.asia-southeast1.firebasedatabase.app
+  relay: 'https://ntfy.sh',                                             // used only when backend is 'ntfy'
+
+  topic: 'nabd-demo-303bb4860f17',     // the folder / channel name (same in both repos)
+  replayHours: 12,                     // ntfy only: how far back the dashboard re-loads
   storeKey: 'nabd-demo-rows',
 };
+const demoFb = () => DEMO.backend === 'firebase' && /^https:\/\//.test(DEMO.firebaseUrl) ? DEMO.firebaseUrl.replace(/\/+$/, '') : null;
+const demoMode = () => demoFb() ? 'firebase' : (DEMO.backend === 'ntfy' && DEMO.relay ? 'ntfy' : 'local');
 
 const DEMO_ZONES = {
   'Central Gujarat': ['Ahmedabad','Kheda','Anand','Vadodara','Panchmahal','Dahod','Mahisagar','Chhota Udaipur'],
@@ -66,6 +72,15 @@ function demoBuildRow(f, course, batch, status, prev) {
   return r;
 }
 
+/* ---------- connection check (used by both pages) ---------- */
+async function demoCheck() {
+  try {
+    if (demoMode() === 'firebase') { const r = await fetch(`${demoFb()}/${DEMO.topic}.json?shallow=true`); return { ok: r.ok, mode: 'firebase', status: r.status }; }
+    if (demoMode() === 'ntfy') { const r = await fetch(`${DEMO.relay}/${DEMO.topic}/json?poll=1&since=1m`); return { ok: r.ok, mode: 'ntfy', status: r.status }; }
+  } catch (e) { return { ok: false, mode: demoMode(), error: String(e) }; }
+  return { ok: false, mode: 'local' };
+}
+
 /* ---------- sending ---------- */
 const demoBC = ('BroadcastChannel' in window) ? new BroadcastChannel('nabd-demo') : null;
 function demoStoreRow(row, contact) {
@@ -75,28 +90,55 @@ async function demoPublish(row, contact) {
   const msg = { kind: 'nabd-demo', row, contact };
   demoStoreRow(row, contact);
   if (demoBC) demoBC.postMessage(msg);
-  let relayed = false;
-  if (DEMO.relay) {
-    try { const r = await fetch(`${DEMO.relay}/${DEMO.topic}`, { method: 'POST', body: JSON.stringify(msg) }); relayed = r.ok; } catch (e) { console.warn('relay failed', e); }
-  }
-  return { relayed };
+  let relayed = false, error = '';
+  try {
+    if (demoMode() === 'firebase') {
+      const r = await fetch(`${demoFb()}/${DEMO.topic}/${encodeURIComponent(row.id)}.json`, { method: 'PUT', body: JSON.stringify(msg) });
+      relayed = r.ok; if (!r.ok) error = `Firebase answered HTTP ${r.status}${r.status === 401 ? ' (check the database Rules)' : ''}`;
+    } else if (demoMode() === 'ntfy') {
+      const r = await fetch(`${DEMO.relay}/${DEMO.topic}`, { method: 'POST', body: JSON.stringify(msg) });
+      relayed = r.ok; if (!r.ok) error = `ntfy answered HTTP ${r.status}`;
+    } else error = 'No shared database configured (set DEMO.firebaseUrl)';
+  } catch (e) { error = String(e.message || e); console.warn('demo publish failed', e); }
+  return { relayed, error };
 }
 
 /* ---------- receiving (dashboard) ---------- */
-function demoParse(text) { try { const m = JSON.parse(text); return m && m.kind === 'nabd-demo' && m.row ? m : null; } catch (e) { return null; } }
+const demoIsMsg = m => m && m.kind === 'nabd-demo' && m.row && m.row.id;
+function demoParse(text) { try { const m = JSON.parse(text); return demoIsMsg(m) ? m : null; } catch (e) { return null; } }
+// onMsg(msg, quiet) — quiet=true for the initial load of existing registrations
 function demoSubscribe(onMsg, onState) {
-  if (demoBC) demoBC.onmessage = e => { if (e.data && e.data.kind === 'nabd-demo') onMsg(e.data); };
-  addEventListener('storage', e => { if (e.key === DEMO.storeKey && e.newValue) { /* other tab wrote — BroadcastChannel already delivered it */ } });
-  if (!DEMO.relay || !('EventSource' in window)) { onState && onState('local'); return; }
+  if (demoBC) demoBC.onmessage = e => { if (demoIsMsg(e.data)) onMsg(e.data, false); };
+  const state = s => onState && onState(s);
+  if (!('EventSource' in window) || demoMode() === 'local') { state('local'); return; }
+  if (demoMode() === 'firebase') {
+    let first = true;
+    const es = new EventSource(`${demoFb()}/${DEMO.topic}.json`);
+    const handle = (e, isPatch) => {
+      let p; try { p = JSON.parse(e.data); } catch (err) { return; }
+      if (!p || p.data == null) return;
+      if (p.path === '/') { Object.values(p.data).forEach(m => { if (demoIsMsg(m)) onMsg(m, first && !isPatch); }); first = false; }
+      else if (demoIsMsg(p.data)) onMsg(p.data, false);
+      else if (isPatch) Object.values(p.data).forEach(m => { if (demoIsMsg(m)) onMsg(m, false); });
+    };
+    es.addEventListener('put', e => { state('relay'); handle(e, false); });
+    es.addEventListener('patch', e => handle(e, true));
+    es.addEventListener('cancel', () => state('denied'));
+    es.addEventListener('auth_revoked', () => state('denied'));
+    es.onopen = () => state('relay');
+    es.onerror = () => state('local');
+    return;
+  }
   const es = new EventSource(`${DEMO.relay}/${DEMO.topic}/sse`);
-  es.onopen = () => onState && onState('relay');
-  es.onerror = () => onState && onState('local');
-  es.onmessage = e => { try { const ev = JSON.parse(e.data); const m = ev.event === 'message' ? demoParse(ev.message) : null; if (m) onMsg(m); } catch (err) {} };
+  es.onopen = () => state('relay');
+  es.onerror = () => state('local');
+  es.onmessage = e => { try { const ev = JSON.parse(e.data); const m = ev.event === 'message' ? demoParse(ev.message) : null; if (m) onMsg(m, false); } catch (err) {} };
 }
+// Existing registrations at start-up (Firebase sends them through demoSubscribe instead)
 async function demoReplay() {
   const out = {};
   try { Object.assign(out, JSON.parse(localStorage.getItem(DEMO.storeKey) || '{}')); } catch (e) {}
-  if (DEMO.relay) {
+  if (demoMode() === 'ntfy') {
     try {
       const r = await fetch(`${DEMO.relay}/${DEMO.topic}/json?poll=1&since=${DEMO.replayHours}h`);
       if (r.ok) (await r.text()).split('\n').forEach(line => { try { const ev = JSON.parse(line); const m = ev.event === 'message' ? demoParse(ev.message) : null;
@@ -106,3 +148,5 @@ async function demoReplay() {
   return Object.values(out);
 }
 function demoClearLocal() { try { localStorage.removeItem(DEMO.storeKey); } catch (e) {} }
+// Deletes ALL demo registrations for everyone (Firebase only)
+async function demoClearAll() { if (demoMode() !== 'firebase') return false; const r = await fetch(`${demoFb()}/${DEMO.topic}.json`, { method: 'DELETE' }); return r.ok; }
