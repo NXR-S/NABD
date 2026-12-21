@@ -734,6 +734,7 @@ function showTab(t){ if(!$('p_'+t)) return; curTab=t; $('tabs').querySelectorAll
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p_'+t)); Object.values(charts).forEach(ch=>ch&&ch.resize&&ch.resize()); syncHash(); }
 $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>showTab(b.dataset.p));
 const rebuild=()=>{ createCharts(); render(); };
+document.addEventListener('click',e=>{ const m=$('moreMenu'); if(m&&m.open&&(!m.contains(e.target)||e.target.closest('.mi'))) setTimeout(()=>m.open=false,0); });
 $('contrastBtn').onclick=()=>{ const d=document.documentElement.dataset.theme!=='dark'; document.documentElement.dataset.theme=d?'dark':'light'; $('contrastBtn').classList.toggle('on',d); rebuild(); };
 $('bigBtn').onclick=()=>{ const b=document.documentElement.classList.toggle('big'); $('bigBtn').classList.toggle('on',b); rebuild(); };
 ['loginModal'].forEach(id=>$(id).onclick=e=>{ if(e.target.id===id) $(id).classList.remove('on'); });
