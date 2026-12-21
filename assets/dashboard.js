@@ -486,7 +486,7 @@ function renderFeed(rows){
   const ev=Object.values(g).sort((a,b)=>b.ts-a.ts).slice(0,12);
   $('feed').innerHTML=ev.map(({r,n,ts})=>{ const many=n>1;
     const sub=many?`${n} students · ${r.batch}`:['Registered','Pending'].includes(r.status)?`${r.course} · ${r.district} · ${r.category}`:`${r.batch} · ${r.district}`;
-    return `<li class="${LIVE_NEW.has(r.id)?'new':''}"><span class="dot" style="background:${stageColor(r.status)}">${STAGE_ICON[r.status]}</span><span class="tx"><b>${EVT[r.status]}</b>${many?'':' · '+r.course}${r.demo?' <em class="dtag">DEMO</em>':''}<span>${sub}</span></span><span class="tm">${relTime(ts)}</span></li>`; }).join('');
+    return `<li class="${LIVE_NEW.has(r.id)?'new':''}"><span class="dot" style="background:${stageColor(r.status)}">${STAGE_ICON[r.status]}</span><span class="tx"><b>${EVT[r.status]}</b>${many?'':' · '+r.course}${r.demo&&CONFIG.sample?' <em class="dtag">REAL</em>':''}<span>${sub}</span></span><span class="tm">${relTime(ts)}</span></li>`; }).join('');
 }
 let liveTimer=null,lastTs=0;
 function applyChanges(list,quiet){ if(!list||!list.length) return; const idx=new Map(DATA.map((r,i)=>[r.id,i]));
@@ -765,6 +765,10 @@ function startDemoLink(){
   const take=items=>items.filter(x=>x&&x.row&&ensureBatch(x.row)).map(x=>{ DEMO_CONTACTS[x.row.id]=x.contact||{}; return x.row; });
   const tl=$('tryStudent'); if(tl&&DEMO.registerUrl&&!DEMO.registerUrl.includes('YOUR-SECOND-ACCOUNT')) tl.href=DEMO.registerUrl;
   demoReplay().then(items=>{ const rows=take(items); if(rows.length){ applyChanges(rows,true); updateDemoInfo(); } });
+  // Read everything saved in Firebase straight away (one quick request), so the page doesn't sit at 0 while the live stream connects
+  if(demoMode()==='firebase'){ const ci=$('countInfo'); if(ci&&!DATA.length) ci.textContent='Loading registrations from Firebase…';
+    fetch(`${demoFb()}/${DEMO.topic}.json?t=${Date.now()}`).then(r=>r.ok?r.json():null).then(j=>{ const rows=take(Object.values(j||{}).filter(m=>m&&m.kind==='nabd-demo'));
+      if(rows.length){ applyChanges(rows,true); updateDemoInfo(); } else render(); }).catch(e=>{ console.warn('Firebase read failed',e); render(); }); }
   let quietBuf=[],quietT=null;
   demoSubscribe((m,quiet)=>{ const rows=take([m]); if(!rows.length) return;
       if(quiet){ quietBuf.push(...rows); clearTimeout(quietT); quietT=setTimeout(()=>{ applyChanges(quietBuf,true); quietBuf=[]; updateDemoInfo(); },150); }
@@ -773,7 +777,7 @@ function startDemoLink(){
       el.querySelector('span').textContent=st==='relay'?`Registration site linked (${mode})`:st==='denied'?'Firebase rules block reading':mode==='local'?'Registration link not set up':'Registration link: reconnecting…'; });
 }
 function updateDemoInfo(){ const n=DATA.filter(r=>r.demo).length;
-  $('demoInfo').innerHTML=n?`${n} demo registration${n>1?'s':''} · <a href="#" id="demoClear">hide here</a>${demoMode()==='firebase'?' · <a href="#" id="demoClearAll">delete all (staff)</a>':''}`:'';
+  $('demoInfo').innerHTML=n?`${n} application${n>1?'s':''} from the registration site (Firebase) · <a href="#" id="demoClear">hide here</a>${demoMode()==='firebase'?' · <a href="#" id="demoClearAll">delete all (staff)</a>':''}`:'';
   const drop=()=>{ DATA=DATA.filter(r=>!r.demo); buildSelects(); render(); updateDemoInfo(); };
   const a=$('demoClear'); if(a) a.onclick=e=>{ e.preventDefault(); demoClearLocal(); drop(); toast('Demo registrations hidden in this browser'); };
   const b=$('demoClearAll'); if(b) b.onclick=async e=>{ e.preventDefault(); if(!user){ openLogin(); return; } if(!confirm('Delete ALL demo registrations for everyone?')) return;
